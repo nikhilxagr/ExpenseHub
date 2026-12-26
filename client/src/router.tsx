@@ -4,15 +4,23 @@ import { PublicLayout } from './components/layout/PublicLayout';
 import { AdminLayout } from './components/layout/AdminLayout';
 import { useAuth } from './context/AuthContext';
 
-// Sleek loading skeleton for asynchronous chunk loading
+// Clean skeleton fallback for asynchronous route chunk loading
 const RouteLoadingFallback: React.FC = () => (
-  <div className="w-full min-h-[400px] flex items-center justify-center p-8">
-    <div className="flex flex-col items-center gap-3">
-      <div className="w-8 h-8 border-2 border-neutral-900 border-t-transparent rounded-full animate-spin" />
-      <span className="text-xs font-medium text-neutral-500">
-        Loading module...
-      </span>
+  <div className="w-full space-y-5 p-2 sm:p-4 animate-pulse" aria-busy="true" aria-label="Loading module">
+    <div className="space-y-2 pb-4 border-b border-neutral-200">
+      <div className="h-7 w-48 rounded-lg bg-neutral-200" />
+      <div className="h-3.5 w-72 rounded bg-neutral-200/70" />
     </div>
+    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      {[0, 1, 2, 3].map((idx) => (
+        <div key={idx} className="h-28 rounded-xl border border-neutral-200 bg-white p-4 space-y-3">
+          <div className="h-3 w-24 rounded bg-neutral-200" />
+          <div className="h-6 w-20 rounded bg-neutral-200" />
+          <div className="h-2.5 w-32 rounded bg-neutral-200/70" />
+        </div>
+      ))}
+    </div>
+    <div className="h-56 rounded-2xl border border-neutral-200 bg-white" />
   </div>
 );
 
@@ -45,8 +53,8 @@ const AdminGuard: React.FC = () => {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center">
-        <div className="w-8 h-8 border-2 border-slate-900 border-t-transparent rounded-full animate-spin" />
+      <div className="min-h-screen bg-[#fafafa] flex items-center justify-center">
+        <div className="w-7 h-7 border-2 border-neutral-900 border-t-transparent rounded-full animate-spin" />
       </div>
     );
   }

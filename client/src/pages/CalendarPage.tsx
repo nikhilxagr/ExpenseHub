@@ -31,6 +31,7 @@ import {
 import { PlateSharingModal } from '../components/mess/PlateSharingModal';
 import { PwaStatusBanners } from '../components/pwa/PwaStatusBanners';
 import { VoiceCommandBar } from '../components/features/VoiceCommandBar';
+import { MessRangeSummaryCard } from '../components/features/MessRangeSummaryCard';
 import { ParsedVoiceAction } from '../utils/voiceCommandParser';
 import { queryKeys } from '../lib/queryClient';
 import {
@@ -546,7 +547,7 @@ export const CalendarPage: React.FC = () => {
     await fetchCalendar();
   };
 
-  const getDayDividedSummary = (dateStr: string): DayMealBreakdownSummary => {
+  const getDayDividedSummary = useCallback((dateStr: string): DayMealBreakdownSummary => {
     const dayObj = days.find((d) => d.date === dateStr);
     const rosterBreakfast = dayObj?.meals.breakfast?.cost.baseTotalPaise || 0;
     const rosterDinner = dayObj?.meals.dinner?.cost.baseTotalPaise || 0;
@@ -620,7 +621,7 @@ export const CalendarPage: React.FC = () => {
         rosterOtherCount +
         (pub?.mealCount || (pubTotalFallback > 0 ? 1 : 0)),
     };
-  };
+  }, [days, isAdmin, personalMealsByDate, publicMealBreakdown, publicDailyMessMap]);
 
   const monthMealDayPaise = days.reduce((sum, d) => sum + (d.dayTotalCostPaise || 0), 0);
   const monthPersonalPaise = isAdmin
@@ -672,7 +673,15 @@ export const CalendarPage: React.FC = () => {
   const selectedDayCombinedPaise = selectedDaySummary.totalPaise;
 
   return (
-    <div className="space-y-6">
+    <div className="relative space-y-6">
+      {loading && (
+        <div
+          aria-hidden="true"
+          className="fixed top-0 left-0 right-0 h-0.5 z-50 overflow-hidden bg-transparent pointer-events-none"
+        >
+          <div className="h-full w-1/3 bg-emerald-500 animate-progress-sweep rounded-full" />
+        </div>
+      )}
       <PwaStatusBanners />
 
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -807,6 +816,13 @@ export const CalendarPage: React.FC = () => {
           </div>
         </div>
       </div>
+
+      {/* Date Range Hostel Mess Expense Summary */}
+      <MessRangeSummaryCard
+        month={month}
+        maxDate={monthMaxDate}
+        getDaySummary={getDayDividedSummary}
+      />
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         {/* Left: Compact Date Selection + Previous Days Spent (Read-Only) */}

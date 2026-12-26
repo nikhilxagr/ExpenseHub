@@ -8,6 +8,7 @@ export const queryClient = new QueryClient({
     queries: {
       staleTime: 5 * 60 * 1000, // 5 minutes: instant RAM hit across tab switches
       gcTime: 30 * 60 * 1000, // Keep cached responses warm in RAM for 30 minutes
+      placeholderData: (previousData: unknown) => previousData,
       refetchOnWindowFocus: false,
       retry: 1,
     },

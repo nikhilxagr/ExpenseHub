@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { lazy, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -26,10 +26,7 @@ import { StatCard } from '../../components/ui/StatCard';
 import { Button } from '../../components/ui/Button';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { MonthSelector } from '../../components/ui/MonthSelector';
-import { DailyExpenseTrendChart } from '../../components/charts/DailyExpenseTrendChart';
-import { ExpenseDistributionDonutChart } from '../../components/charts/ExpenseDistributionDonutChart';
-import { CategoryBreakdownBarChart } from '../../components/charts/CategoryBreakdownBarChart';
-import { MonthOverMonthComparisonChart } from '../../components/charts/MonthOverMonthComparisonChart';
+import { LazySection } from '../../components/ui/LazySection';
 import { formatINR } from '../../utils/currency';
 import { apiClient } from '../../services/apiClient';
 import {
@@ -38,6 +35,28 @@ import {
   readCachedSnapshot,
   writeCachedSnapshot,
 } from '../../lib/queryClient';
+import { refreshLedgerGroup } from '../../lib/ledgerQueries';
+
+const DailyExpenseTrendChart = lazy(() =>
+  import('../../components/charts/DailyExpenseTrendChart').then((m) => ({
+    default: m.DailyExpenseTrendChart,
+  }))
+);
+const ExpenseDistributionDonutChart = lazy(() =>
+  import('../../components/charts/ExpenseDistributionDonutChart').then((m) => ({
+    default: m.ExpenseDistributionDonutChart,
+  }))
+);
+const CategoryBreakdownBarChart = lazy(() =>
+  import('../../components/charts/CategoryBreakdownBarChart').then((m) => ({
+    default: m.CategoryBreakdownBarChart,
+  }))
+);
+const MonthOverMonthComparisonChart = lazy(() =>
+  import('../../components/charts/MonthOverMonthComparisonChart').then((m) => ({
+    default: m.MonthOverMonthComparisonChart,
+  }))
+);
 
 interface ApiAnalyticsData {
   billingPeriod: string;
@@ -192,10 +211,10 @@ export const AdminDashboardPage: React.FC = () => {
   const loading = analyticsQuery.isFetching || todayMealsQuery.isFetching;
 
   const fetchAnalytics = async () => {
-    await Promise.all([
+    await Promise.allSettled([
       analyticsQuery.refetch(),
       todayMealsQuery.refetch(),
-      queryClient.invalidateQueries({ queryKey: ['public-overview'] }),
+      refreshLedgerGroup(queryClient, activePeriod, true),
     ]);
   };
 
@@ -272,7 +291,15 @@ export const AdminDashboardPage: React.FC = () => {
     : [];
 
   return (
-    <div className="space-y-8">
+    <div className="relative space-y-8">
+      {loading && (
+        <div
+          aria-hidden="true"
+          className="fixed top-0 left-0 right-0 h-0.5 z-50 overflow-hidden bg-transparent pointer-events-none"
+        >
+          <div className="h-full w-1/3 bg-emerald-500 animate-progress-sweep rounded-full" />
+        </div>
+      )}
       {/* Page Header */}
       <PageHeader
         title="Administrative Overview & Financial Analytics"
@@ -610,8 +637,8 @@ export const AdminDashboardPage: React.FC = () => {
         </div>
       )}
 
-      {/* Visualizations Grid: Trend & Cost Centers */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      {/* Visualizations Grid: Trend & Cost Centers (Lazy loaded) */}
+      <div className={`grid grid-cols-1 lg:grid-cols-3 gap-6 transition-opacity duration-200 ${loading ? 'opacity-80' : 'opacity-100'}`}>
         <div className="lg:col-span-2 p-6 rounded-2xl bg-white border border-neutral-200 space-y-4">
           <div className="flex items-center justify-between">
             <div>
@@ -627,7 +654,9 @@ export const AdminDashboardPage: React.FC = () => {
             </span>
           </div>
 
-          <DailyExpenseTrendChart data={dailyChartData} />
+          <LazySection minHeightClass="h-64">
+            <DailyExpenseTrendChart data={dailyChartData} />
+          </LazySection>
         </div>
 
         <div className="p-6 rounded-2xl bg-white border border-neutral-200 space-y-4">
@@ -640,16 +669,18 @@ export const AdminDashboardPage: React.FC = () => {
             </p>
           </div>
 
-          <ExpenseDistributionDonutChart
-            hostelFee={hostelFee}
-            messExpense={messExpense}
-            outsideExpense={outsideExpense}
-          />
+          <LazySection minHeightClass="h-64">
+            <ExpenseDistributionDonutChart
+              hostelFee={hostelFee}
+              messExpense={messExpense}
+              outsideExpense={outsideExpense}
+            />
+          </LazySection>
         </div>
       </div>
 
-      {/* Outside Spending Category Breakdown & MoM Comparison */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      {/* Outside Spending Category Breakdown & MoM Comparison (Lazy loaded) */}
+      <div className={`grid grid-cols-1 lg:grid-cols-2 gap-6 transition-opacity duration-200 ${loading ? 'opacity-80' : 'opacity-100'}`}>
         <div className="p-6 rounded-2xl bg-white border border-neutral-200 space-y-4">
           <div className="flex items-center justify-between">
             <div>
@@ -665,7 +696,9 @@ export const AdminDashboardPage: React.FC = () => {
             </span>
           </div>
 
-          <CategoryBreakdownBarChart data={outsideBarChartData} />
+          <LazySection minHeightClass="h-64">
+            <CategoryBreakdownBarChart data={outsideBarChartData} />
+          </LazySection>
         </div>
 
         <div className="p-6 rounded-2xl bg-white border border-neutral-200 space-y-4">
@@ -686,11 +719,13 @@ export const AdminDashboardPage: React.FC = () => {
           </div>
 
           {momData.length > 0 ? (
-            <MonthOverMonthComparisonChart
-              data={momData}
-              currentPeriodName={activePeriod}
-              previousPeriodName={analytics?.charts.momComparison.previousPeriod || 'Previous'}
-            />
+            <LazySection minHeightClass="h-64">
+              <MonthOverMonthComparisonChart
+                data={momData}
+                currentPeriodName={activePeriod}
+                previousPeriodName={analytics?.charts.momComparison.previousPeriod || 'Previous'}
+              />
+            </LazySection>
           ) : (
             <div className="h-48 flex flex-col items-center justify-center text-center p-4 rounded-xl bg-neutral-50 border border-neutral-200 text-neutral-600 space-y-1">
               <span className="text-xs font-semibold text-neutral-800">Previous cycle data unavailable</span>

@@ -1,7 +1,9 @@
+import { QueryClient } from '@tanstack/react-query';
 import { apiClient } from '../services/apiClient';
 import { MealDayView } from '../types';
 import {
   cacheStorageKey,
+  queryKeys,
   readCachedSnapshot,
   writeCachedSnapshot,
 } from './queryClient';
@@ -152,4 +154,73 @@ export function getInitialMealCalendar(month: string, isAdmin: boolean) {
   return readCachedSnapshot<MealCalendarPayload>(
     cacheStorageKey(scope, 'calendar', month)
   );
+}
+
+/**
+ * Grouped parallel background job to warm Overview, Meal Calendar, and Admin meals in one wave.
+ */
+export async function warmLedgerWorkspace(
+  qc: QueryClient,
+  period: string,
+  isAdmin: boolean
+): Promise<void> {
+  const cachedOverview = getInitialPublicOverview(period, isAdmin);
+  const cachedCal = getInitialMealCalendar(period, isAdmin);
+
+  const jobs: Array<Promise<unknown>> = [
+    qc.prefetchQuery({
+      queryKey: queryKeys.publicOverview(period, isAdmin),
+      queryFn: () => fetchPublicOverview(period, isAdmin),
+      ...(cachedOverview
+        ? { initialData: cachedOverview.data, initialDataUpdatedAt: cachedOverview.updatedAt }
+        : {}),
+    }),
+    qc.prefetchQuery({
+      queryKey: queryKeys.mealCalendar(period, isAdmin),
+      queryFn: () => fetchMealCalendar(period, isAdmin),
+      ...(cachedCal
+        ? { initialData: cachedCal.data, initialDataUpdatedAt: cachedCal.updatedAt }
+        : {}),
+    }),
+  ];
+
+  if (isAdmin) {
+    jobs.push(
+      qc.prefetchQuery({
+        queryKey: queryKeys.adminMeals(period),
+        queryFn: async () => {
+          const res = await apiClient.get<{ success: boolean; data: { records: unknown[] } }>(
+            `/admin/mess/meals?billingPeriod=${period}`
+          );
+          return res.data?.records ?? [];
+        },
+      })
+    );
+  }
+
+  await Promise.allSettled(jobs);
+}
+
+/**
+ * Grouped parallel refresh across Overview + Calendar + Admin views so a single Refresh
+ * synchronizes every open section cleanly without waterfall requests.
+ */
+export async function refreshLedgerGroup(
+  qc: QueryClient,
+  period: string,
+  isAdmin: boolean
+): Promise<void> {
+  const jobs: Array<Promise<unknown>> = [
+    qc.invalidateQueries({ queryKey: queryKeys.publicOverview(period, isAdmin) }),
+    qc.invalidateQueries({ queryKey: queryKeys.mealCalendar(period, isAdmin) }),
+  ];
+
+  if (isAdmin) {
+    jobs.push(
+      qc.invalidateQueries({ queryKey: queryKeys.adminMeals(period) }),
+      qc.invalidateQueries({ queryKey: queryKeys.adminAnalytics(period) })
+    );
+  }
+
+  await Promise.allSettled(jobs);
 }

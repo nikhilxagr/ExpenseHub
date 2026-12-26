@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -20,20 +20,39 @@ import { StatCard } from '../components/ui/StatCard';
 import { MonthSelector } from '../components/ui/MonthSelector';
 import { Button } from '../components/ui/Button';
 import { StatusBadge } from '../components/ui/StatusBadge';
-import { DailyExpenseTrendChart } from '../components/charts/DailyExpenseTrendChart';
-import { ExpenseDistributionDonutChart } from '../components/charts/ExpenseDistributionDonutChart';
-import { CategoryBreakdownBarChart } from '../components/charts/CategoryBreakdownBarChart';
-import { MonthOverMonthComparisonChart } from '../components/charts/MonthOverMonthComparisonChart';
+import { LazySection } from '../components/ui/LazySection';
+import { MessRangeSummaryCard } from '../components/features/MessRangeSummaryCard';
 import { formatINR } from '../utils/currency';
 import { apiClient } from '../services/apiClient';
 import { getCurrentMonthIST, getTodayIST } from '../utils/plates';
 import { queryKeys } from '../lib/queryClient';
 import {
-  fetchMealCalendar,
   fetchPublicOverview,
-  getInitialMealCalendar,
   getInitialPublicOverview,
+  refreshLedgerGroup,
+  warmLedgerWorkspace,
 } from '../lib/ledgerQueries';
+
+const DailyExpenseTrendChart = lazy(() =>
+  import('../components/charts/DailyExpenseTrendChart').then((m) => ({
+    default: m.DailyExpenseTrendChart,
+  }))
+);
+const ExpenseDistributionDonutChart = lazy(() =>
+  import('../components/charts/ExpenseDistributionDonutChart').then((m) => ({
+    default: m.ExpenseDistributionDonutChart,
+  }))
+);
+const CategoryBreakdownBarChart = lazy(() =>
+  import('../components/charts/CategoryBreakdownBarChart').then((m) => ({
+    default: m.CategoryBreakdownBarChart,
+  }))
+);
+const MonthOverMonthComparisonChart = lazy(() =>
+  import('../components/charts/MonthOverMonthComparisonChart').then((m) => ({
+    default: m.MonthOverMonthComparisonChart,
+  }))
+);
 
 export const PublicDashboardPage: React.FC = () => {
   const {
@@ -74,15 +93,30 @@ export const PublicDashboardPage: React.FC = () => {
     initialDataUpdatedAt: cachedOverview?.updatedAt,
   });
 
-  // Warm Meal Calendar cache in background so switching tabs is instant
+  // Warm Meal Calendar + companion views in grouped idle background jobs
   useEffect(() => {
-    const cachedCal = getInitialMealCalendar(effectivePeriod, isAdmin);
-    void queryClient.prefetchQuery({
-      queryKey: queryKeys.mealCalendar(effectivePeriod, isAdmin),
-      queryFn: () => fetchMealCalendar(effectivePeriod, isAdmin),
-      ...(cachedCal ? { initialData: cachedCal.data, initialDataUpdatedAt: cachedCal.updatedAt } : {}),
-    });
+    const win = window as Window & {
+      requestIdleCallback?: (cb: () => void) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (win.requestIdleCallback) {
+      const id = win.requestIdleCallback(() => {
+        void warmLedgerWorkspace(queryClient, effectivePeriod, isAdmin);
+      });
+      return () => win.cancelIdleCallback?.(id);
+    }
+    const timer = window.setTimeout(() => {
+      void warmLedgerWorkspace(queryClient, effectivePeriod, isAdmin);
+    }, 120);
+    return () => window.clearTimeout(timer);
   }, [queryClient, effectivePeriod, isAdmin]);
+
+  const handleGroupedRefresh = useCallback(async () => {
+    await Promise.allSettled([
+      refetch(),
+      refreshLedgerGroup(queryClient, effectivePeriod, isAdmin),
+    ]);
+  }, [refetch, queryClient, effectivePeriod, isAdmin]);
 
   useEffect(() => {
     if (!location.hash) {
@@ -254,8 +288,44 @@ export const PublicDashboardPage: React.FC = () => {
   const todayDinner = (todayMeals?.dinnerPaise ?? 0) / 100;
   const todayMealsTotal = (todayMeals?.totalPaise ?? 0) / 100;
 
+  const [periodYear, periodMonth] = effectivePeriod.split('-').map(Number);
+  const periodLastDay = new Date(Date.UTC(periodYear, periodMonth, 0)).getUTCDate();
+  const rangeMaxDate =
+    effectivePeriod >= currentMonth
+      ? today
+      : `${effectivePeriod}-${String(periodLastDay).padStart(2, '0')}`;
+
+  const getMessDaySummary = useCallback(
+    (dateStr: string) => {
+      const entry = publicData?.mealBreakdown?.byDate?.[dateStr];
+      if (entry) return entry;
+      const chartDay = dailyChartData.find((d) => d.date === dateStr);
+      const fallbackPaise = chartDay ? Math.round(chartDay.mess * 100) : 0;
+      return {
+        breakfastPaise: 0,
+        breakfastCount: 0,
+        dinnerPaise: 0,
+        dinnerCount: 0,
+        otherPaise: fallbackPaise,
+        totalPaise: fallbackPaise,
+        mealCount: fallbackPaise > 0 ? 1 : 0,
+      };
+    },
+    [publicData?.mealBreakdown?.byDate, dailyChartData]
+  );
+
   return (
-    <div className="space-y-8">
+    <div className="relative space-y-8">
+      {/* Smooth non-blocking refresh progress bar */}
+      {loading && (
+        <div
+          aria-hidden="true"
+          className="fixed top-0 left-0 right-0 h-0.5 z-50 overflow-hidden bg-transparent pointer-events-none"
+        >
+          <div className="h-full w-1/3 bg-emerald-500 animate-progress-sweep rounded-full" />
+        </div>
+      )}
+
       {/* Page Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-neutral-200">
         <div>
@@ -299,7 +369,7 @@ export const PublicDashboardPage: React.FC = () => {
             variant="outline"
             size="sm"
             iconLeft={<RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} strokeWidth={1.5} />}
-            onClick={() => void refetch()}
+            onClick={() => void handleGroupedRefresh()}
           >
             Refresh
           </Button>
@@ -470,6 +540,14 @@ export const PublicDashboardPage: React.FC = () => {
           )}
         </div>
       </section>
+
+      {/* Custom Date Range Mess Expense Viewer (e.g. 20 Dec – 25 Dec) */}
+      <MessRangeSummaryCard
+        month={effectivePeriod}
+        maxDate={rangeMaxDate}
+        getDaySummary={getMessDaySummary}
+        isFixedMode={publicData?.paymentLedger?.messMode === 'fixed'}
+      />
 
       {/* Week-Wise Expense Summary (Select week or view all; public users see ONLY week-wise, never day-wise) */}
       <section id="week-wise" aria-label="Week-Wise Expense Summary" className="scroll-mt-20 rounded-2xl bg-white border border-neutral-200 overflow-hidden">
@@ -644,8 +722,8 @@ export const PublicDashboardPage: React.FC = () => {
         </div>
       )}
 
-      {/* Charts Grid */}
-      <div className={`grid grid-cols-1 ${isAdmin ? 'lg:grid-cols-3' : 'lg:grid-cols-1'} gap-6`}>
+      {/* Charts Grid (Lazy loaded below the fold) */}
+      <div className={`grid grid-cols-1 ${isAdmin ? 'lg:grid-cols-3' : 'lg:grid-cols-1'} gap-6 transition-opacity duration-200 ${loading ? 'opacity-80' : 'opacity-100'}`}>
         {isAdmin && (
           <div className="lg:col-span-2 p-6 rounded-2xl bg-white border border-neutral-200 space-y-4">
             <div className="flex items-center justify-between">
@@ -662,7 +740,9 @@ export const PublicDashboardPage: React.FC = () => {
               </span>
             </div>
 
-            <DailyExpenseTrendChart data={dailyChartData} />
+            <LazySection minHeightClass="h-64">
+              <DailyExpenseTrendChart data={dailyChartData} />
+            </LazySection>
           </div>
         )}
 
@@ -676,16 +756,18 @@ export const PublicDashboardPage: React.FC = () => {
             </p>
           </div>
 
-          <ExpenseDistributionDonutChart
-            hostelFee={isAdmin ? hostelFee : 0}
-            messExpense={messExpense}
-            outsideExpense={outsideExpense}
-          />
+          <LazySection minHeightClass="h-64">
+            <ExpenseDistributionDonutChart
+              hostelFee={isAdmin ? hostelFee : 0}
+              messExpense={messExpense}
+              outsideExpense={outsideExpense}
+            />
+          </LazySection>
         </div>
       </div>
 
       {/* Outside Spending Category Breakdown & Conditional MoM Comparison (only after month completes) */}
-      <div id="outside" className={`scroll-mt-20 grid grid-cols-1 ${showMomComparison ? 'lg:grid-cols-2' : 'lg:grid-cols-1'} gap-6`}>
+      <div id="outside" className={`scroll-mt-20 grid grid-cols-1 ${showMomComparison ? 'lg:grid-cols-2' : 'lg:grid-cols-1'} gap-6 transition-opacity duration-200 ${loading ? 'opacity-80' : 'opacity-100'}`}>
         <div className="p-6 rounded-2xl bg-white border border-neutral-200 space-y-4">
           <div className="flex items-center justify-between">
             <div>
@@ -701,7 +783,9 @@ export const PublicDashboardPage: React.FC = () => {
             </span>
           </div>
 
-          <CategoryBreakdownBarChart data={outsideBarChartData} />
+          <LazySection minHeightClass="h-64">
+            <CategoryBreakdownBarChart data={outsideBarChartData} />
+          </LazySection>
         </div>
 
         {showMomComparison && (
@@ -732,11 +816,13 @@ export const PublicDashboardPage: React.FC = () => {
               )}
             </div>
 
-            <MonthOverMonthComparisonChart
-              data={momData}
-              currentPeriodName={activePeriod}
-              previousPeriodName={publicData?.charts?.momComparison?.previousPeriod || 'Previous Cycle'}
-            />
+            <LazySection minHeightClass="h-64">
+              <MonthOverMonthComparisonChart
+                data={momData}
+                currentPeriodName={activePeriod}
+                previousPeriodName={publicData?.charts?.momComparison?.previousPeriod || 'Previous Cycle'}
+              />
+            </LazySection>
           </div>
         )}
       </div>
