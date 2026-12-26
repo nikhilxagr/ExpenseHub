@@ -1,15 +1,21 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 
 export type ThemeMode = 'system' | 'light' | 'dark';
 export type ResolvedTheme = 'light' | 'dark';
+
+export interface ThemeTransitionOrigin {
+  x: number;
+  y: number;
+}
 
 const THEME_STORAGE_KEY = 'expensehub_theme';
 
 interface ThemeContextType {
   theme: ThemeMode;
   resolvedTheme: ResolvedTheme;
-  setTheme: (theme: ThemeMode) => void;
-  toggleTheme: () => void;
+  setTheme: (theme: ThemeMode, origin?: ThemeTransitionOrigin) => void;
+  toggleTheme: (origin?: ThemeTransitionOrigin) => void;
 }
 
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
@@ -74,25 +80,90 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     transitionTimerRef.current = window.setTimeout(() => {
       root.classList.remove('theme-transitioning');
       transitionTimerRef.current = null;
-    }, 320);
+    }, 420);
   }, []);
 
   const setTheme = useCallback(
-    (next: ThemeMode) => {
-      triggerSmoothTransition();
-      setThemeState(next);
+    (next: ThemeMode, origin?: ThemeTransitionOrigin) => {
+      const nextResolved: ResolvedTheme = next === 'system' ? systemTheme : next;
+
       try {
         window.localStorage.setItem(THEME_STORAGE_KEY, next);
       } catch {
         // Ignore storage errors
       }
+
+      if (typeof document === 'undefined') {
+        setThemeState(next);
+        return;
+      }
+
+      const prefersReducedMotion =
+        typeof window !== 'undefined' &&
+        window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+      const docWithTransition = document as Document & {
+        startViewTransition?: (updateCallback: () => void) => {
+          ready: Promise<void>;
+        };
+      };
+
+      if (
+        origin &&
+        nextResolved !== resolvedTheme &&
+        !prefersReducedMotion &&
+        typeof docWithTransition.startViewTransition === 'function'
+      ) {
+        try {
+          const transition = docWithTransition.startViewTransition(() => {
+            flushSync(() => {
+              setThemeState(next);
+            });
+            applyThemeToDom(nextResolved);
+          });
+
+          transition.ready
+            .then(() => {
+              const maxRadius = Math.hypot(
+                Math.max(origin.x, window.innerWidth - origin.x),
+                Math.max(origin.y, window.innerHeight - origin.y)
+              );
+
+              document.documentElement.animate(
+                {
+                  clipPath: [
+                    `circle(0px at ${origin.x}px ${origin.y}px)`,
+                    `circle(${maxRadius}px at ${origin.x}px ${origin.y}px)`,
+                  ],
+                },
+                {
+                  duration: 520,
+                  easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+                  pseudoElement: '::view-transition-new(root)',
+                }
+              );
+            })
+            .catch(() => {
+              // Ignore aborted transitions when rapidly toggling
+            });
+          return;
+        } catch {
+          // Fall back to CSS crossfade if view transition is unavailable
+        }
+      }
+
+      triggerSmoothTransition();
+      setThemeState(next);
     },
-    [triggerSmoothTransition]
+    [resolvedTheme, systemTheme, triggerSmoothTransition]
   );
 
-  const toggleTheme = useCallback(() => {
-    setTheme(resolvedTheme === 'dark' ? 'light' : 'dark');
-  }, [resolvedTheme, setTheme]);
+  const toggleTheme = useCallback(
+    (origin?: ThemeTransitionOrigin) => {
+      setTheme(resolvedTheme === 'dark' ? 'light' : 'dark', origin);
+    },
+    [resolvedTheme, setTheme]
+  );
 
   return (
     <ThemeContext.Provider value={{ theme, resolvedTheme, setTheme, toggleTheme }}>
