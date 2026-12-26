@@ -1,5 +1,14 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { CalendarRange, CheckCircle2, Coffee, Moon, Trash2, UtensilsCrossed, X } from 'lucide-react';
+import {
+  ArrowRight,
+  CalendarRange,
+  CheckCircle2,
+  Coffee,
+  Moon,
+  Trash2,
+  UtensilsCrossed,
+  X,
+} from 'lucide-react';
 import { formatPaise } from '../../utils/plates';
 import { apiClient } from '../../services/apiClient';
 import { invalidateAllLedgerQueries } from '../../lib/queryClient';
@@ -126,6 +135,19 @@ export const MessRangeSummaryCard: React.FC<MessRangeSummaryCardProps> = ({
   const hasActiveRestartPreset =
     paidSpans.length > 0 && Boolean(activeFromDate) && (activeFromDate as string) <= maxDate;
 
+  const dayNum = Number(maxDate.slice(8, 10));
+  const weekStartDate = `${month}-${String(Math.floor((dayNum - 1) / 7) * 7 + 1).padStart(2, '0')}`;
+  const last7StartDate = shiftDateWithinMonth(maxDate, -6, minDate, maxDate);
+
+  const activePreset = useMemo(() => {
+    if (rangeEnd !== maxDate) return null;
+    if (hasActiveRestartPreset && activeFromDate && rangeStart === activeFromDate) return 'activeFrom';
+    if (rangeStart === minDate) return 'month';
+    if (rangeStart === weekStartDate) return 'week';
+    if (rangeStart === last7StartDate) return 'last7';
+    return null;
+  }, [rangeStart, rangeEnd, maxDate, minDate, weekStartDate, last7StartDate, hasActiveRestartPreset, activeFromDate]);
+
   const applyPreset = (preset: 'activeFrom' | 'week' | 'last7' | 'month') => {
     if (preset === 'activeFrom' && activeFromDate) {
       setFromDate(activeFromDate <= maxDate ? activeFromDate : maxDate);
@@ -138,13 +160,11 @@ export const MessRangeSummaryCard: React.FC<MessRangeSummaryCardProps> = ({
       return;
     }
     if (preset === 'last7') {
-      setFromDate(shiftDateWithinMonth(maxDate, -6, minDate, maxDate));
+      setFromDate(last7StartDate);
       setToDate(maxDate);
       return;
     }
-    const dayNum = Number(maxDate.slice(8, 10));
-    const weekStartDay = Math.floor((dayNum - 1) / 7) * 7 + 1;
-    setFromDate(`${month}-${String(weekStartDay).padStart(2, '0')}`);
+    setFromDate(weekStartDate);
     setToDate(maxDate);
   };
 
@@ -197,23 +217,33 @@ export const MessRangeSummaryCard: React.FC<MessRangeSummaryCardProps> = ({
     }
   };
 
+  const presetButtonClass = (isActive: boolean) =>
+    `rounded-lg border px-2.5 py-1.5 text-[11px] font-medium transition-colors duration-150 ${
+      isActive
+        ? 'border-neutral-900 bg-neutral-900 text-white'
+        : 'border-neutral-200 bg-neutral-50 text-neutral-700 hover:bg-neutral-100'
+    }`;
+
   return (
     <section
       aria-label="Hostel Mess Date Range Summary"
-      className="rounded-2xl bg-white border border-neutral-200 p-4 sm:p-6 space-y-4"
+      className="rounded-2xl bg-white border border-neutral-200 p-4 sm:p-6 space-y-5 shadow-[0_1px_2px_rgba(0,0,0,0.03)]"
     >
+      {/* Header + Quick Presets */}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <div className="flex items-center gap-2">
-            <CalendarRange className="w-4 h-4 text-neutral-700" strokeWidth={1.5} />
+            <span className="w-7 h-7 rounded-lg bg-neutral-100 border border-neutral-200 flex items-center justify-center text-neutral-700 shrink-0">
+              <CalendarRange className="w-4 h-4" strokeWidth={1.5} />
+            </span>
             <h2 className="text-base font-semibold text-neutral-900">
-              Mess Expense by Date Range
+              Mess Date Range &amp; Settlement
             </h2>
           </div>
-          <p className="text-xs text-neutral-500 mt-0.5">
+          <p className="text-xs text-neutral-500 mt-1">
             {isFixedMode
               ? 'Fixed monthly plan active · showing recorded meal logs in range'
-              : 'Pick any start and end date to check mess spending or track settled periods'}
+              : 'Pick any date stretch to check meal totals, settled stretches, and active unpaid balance'}
           </p>
         </div>
 
@@ -222,7 +252,11 @@ export const MessRangeSummaryCard: React.FC<MessRangeSummaryCardProps> = ({
             <button
               type="button"
               onClick={() => applyPreset('activeFrom')}
-              className="rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-medium text-emerald-800 hover:opacity-90 transition-opacity"
+              className={`rounded-lg border px-2.5 py-1.5 text-[11px] font-medium transition-colors duration-150 ${
+                activePreset === 'activeFrom'
+                  ? 'border-emerald-600 bg-emerald-600 text-white'
+                  : 'border-emerald-200 bg-emerald-50 text-emerald-800 hover:opacity-90'
+              }`}
             >
               From {formatShortDate(activeFromDate)}
             </button>
@@ -230,21 +264,21 @@ export const MessRangeSummaryCard: React.FC<MessRangeSummaryCardProps> = ({
           <button
             type="button"
             onClick={() => applyPreset('last7')}
-            className="rounded-lg border border-neutral-200 bg-neutral-50 px-2.5 py-1 text-[11px] font-medium text-neutral-700 hover:bg-neutral-100 transition-colors"
+            className={presetButtonClass(activePreset === 'last7')}
           >
             Last 7 days
           </button>
           <button
             type="button"
             onClick={() => applyPreset('week')}
-            className="rounded-lg border border-neutral-200 bg-neutral-50 px-2.5 py-1 text-[11px] font-medium text-neutral-700 hover:bg-neutral-100 transition-colors"
+            className={presetButtonClass(activePreset === 'week')}
           >
             This week
           </button>
           <button
             type="button"
             onClick={() => applyPreset('month')}
-            className="rounded-lg border border-neutral-200 bg-neutral-50 px-2.5 py-1 text-[11px] font-medium text-neutral-700 hover:bg-neutral-100 transition-colors"
+            className={presetButtonClass(activePreset === 'month')}
           >
             Full month
           </button>
@@ -252,7 +286,7 @@ export const MessRangeSummaryCard: React.FC<MessRangeSummaryCardProps> = ({
             <button
               type="button"
               onClick={handleOpenMarkPaid}
-              className="inline-flex items-center gap-1 rounded-lg bg-neutral-900 px-2.5 py-1 text-[11px] font-medium text-white hover:bg-neutral-800 transition-colors"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-neutral-900 px-3 py-1.5 text-[11px] font-medium text-white hover:bg-neutral-800 active:scale-[0.98] transition-[background-color,transform] duration-150"
             >
               <CheckCircle2 className="w-3.5 h-3.5" strokeWidth={1.5} />
               Mark range paid
@@ -263,7 +297,7 @@ export const MessRangeSummaryCard: React.FC<MessRangeSummaryCardProps> = ({
 
       {feedback && (
         <div
-          className={`flex items-center justify-between rounded-xl border px-3.5 py-2.5 text-xs ${
+          className={`flex items-center justify-between rounded-xl border px-3.5 py-2.5 text-xs animate-soft-reveal ${
             feedback.type === 'success'
               ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
               : 'border-rose-200 bg-rose-50 text-rose-900'
@@ -281,33 +315,48 @@ export const MessRangeSummaryCard: React.FC<MessRangeSummaryCardProps> = ({
         </div>
       )}
 
-      {/* Paid vs Active Mess Balance Banner (preserves full month total calculation!) */}
+      {/* Clear 3-Step Settlement Strip: Full Month -> Paid -> Active Unpaid */}
       {messSettlement && paidSpans.length > 0 && (
-        <div className="rounded-xl border border-neutral-200 bg-neutral-50 p-3.5 space-y-2.5">
+        <div className="rounded-xl border border-neutral-200 bg-neutral-50 p-3.5 space-y-3">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
-            <div className="flex items-center justify-between rounded-lg border border-neutral-200 bg-white px-3 py-2">
-              <span className="text-neutral-500">Full month mess</span>
-              <span className="font-semibold font-mono tabular-nums text-neutral-900">
+            <div className="rounded-lg border border-neutral-200 bg-white px-3.5 py-2.5 flex items-center justify-between gap-2">
+              <div>
+                <div className="text-[11px] text-neutral-500">Full month mess</div>
+                <div className="text-[10px] text-neutral-400">Whole {month} calculation</div>
+              </div>
+              <span className="text-sm font-semibold font-mono tabular-nums text-neutral-900">
                 {formatPaise(messSettlement.totalPaise, messSettlement.totalPaise % 100 !== 0)}
               </span>
             </div>
-            <div className="flex items-center justify-between rounded-lg border border-emerald-200 bg-emerald-50/70 px-3 py-2">
-              <span className="text-emerald-800">Paid spans</span>
-              <span className="font-semibold font-mono tabular-nums text-emerald-800">
+
+            <div className="rounded-lg border border-emerald-200 bg-emerald-50/70 px-3.5 py-2.5 flex items-center justify-between gap-2">
+              <div>
+                <div className="text-[11px] font-medium text-emerald-800">Already paid</div>
+                <div className="text-[10px] text-emerald-700/80">
+                  {paidSpans.length} settled {paidSpans.length === 1 ? 'stretch' : 'stretches'}
+                </div>
+              </div>
+              <span className="text-sm font-semibold font-mono tabular-nums text-emerald-800">
                 {formatPaise(messSettlement.paidPaise, messSettlement.paidPaise % 100 !== 0)}
               </span>
             </div>
-            <div className="flex items-center justify-between rounded-lg border border-amber-200 bg-amber-50/70 px-3 py-2">
-              <span className="text-amber-800">
-                Active unpaid{hasActiveRestartPreset && activeFromDate ? ` (${formatShortDate(activeFromDate)}+)` : ''}
-              </span>
-              <span className="font-semibold font-mono tabular-nums text-amber-800">
+
+            <div className="rounded-lg border border-amber-200 bg-amber-50/70 px-3.5 py-2.5 flex items-center justify-between gap-2">
+              <div>
+                <div className="text-[11px] font-medium text-amber-800">Active balance</div>
+                <div className="text-[10px] text-amber-700/85">
+                  {hasActiveRestartPreset && activeFromDate
+                    ? `Active from ${formatShortDate(activeFromDate)}`
+                    : 'Remaining to settle'}
+                </div>
+              </div>
+              <span className="text-sm font-semibold font-mono tabular-nums text-amber-800">
                 {formatPaise(messSettlement.remainingPaise, messSettlement.remainingPaise % 100 !== 0)}
               </span>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 pt-0.5">
             {paidSpans.map((sp) => (
               <span
                 key={sp.spanId}
@@ -317,7 +366,7 @@ export const MessRangeSummaryCard: React.FC<MessRangeSummaryCardProps> = ({
                 <span>
                   {formatShortDate(sp.startDate)} – {formatShortDate(sp.endDate)} ·{' '}
                   {formatPaise(sp.amountPaise, sp.amountPaise % 100 !== 0)}
-                  {sp.resumeDate ? ` · Resumed ${formatShortDate(sp.resumeDate)}` : ''}
+                  {sp.resumeDate ? ` · Restarted ${formatShortDate(sp.resumeDate)}` : ''}
                 </span>
                 {isAdmin && (
                   <button
@@ -402,7 +451,8 @@ export const MessRangeSummaryCard: React.FC<MessRangeSummaryCardProps> = ({
         </form>
       )}
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      {/* Clean Date Selector Row */}
+      <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto_1fr] items-end gap-2.5">
         <div>
           <label
             htmlFor={`mess-range-from-${month}`}
@@ -419,8 +469,12 @@ export const MessRangeSummaryCard: React.FC<MessRangeSummaryCardProps> = ({
             onChange={(e) => {
               if (e.target.value) setFromDate(e.target.value);
             }}
-            className="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2 text-xs sm:text-sm font-medium text-neutral-900 tabular-nums focus:outline-none focus:border-neutral-400"
+            className="w-full rounded-xl border border-neutral-200 bg-neutral-50 px-3 py-2 text-xs sm:text-sm font-medium text-neutral-900 tabular-nums focus:outline-none focus:border-neutral-400 transition-colors"
           />
+        </div>
+
+        <div className="hidden sm:flex items-center justify-center pb-2.5 text-neutral-400" aria-hidden="true">
+          <ArrowRight className="w-4 h-4" strokeWidth={1.5} />
         </div>
 
         <div>
@@ -439,12 +493,13 @@ export const MessRangeSummaryCard: React.FC<MessRangeSummaryCardProps> = ({
             onChange={(e) => {
               if (e.target.value) setToDate(e.target.value);
             }}
-            className="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2 text-xs sm:text-sm font-medium text-neutral-900 tabular-nums focus:outline-none focus:border-neutral-400"
+            className="w-full rounded-xl border border-neutral-200 bg-neutral-50 px-3 py-2 text-xs sm:text-sm font-medium text-neutral-900 tabular-nums focus:outline-none focus:border-neutral-400 transition-colors"
           />
         </div>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+      {/* Selected Range Breakdown */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3.5 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
             <span className="w-8 h-8 rounded-lg bg-white/80 text-emerald-700 border border-emerald-200 flex items-center justify-center shrink-0">
@@ -455,7 +510,8 @@ export const MessRangeSummaryCard: React.FC<MessRangeSummaryCardProps> = ({
                 {formatShortDate(rangeStart)} – {formatShortDate(rangeEnd)}
               </div>
               <div className="text-[11px] text-neutral-600 tabular-nums">
-                {summary.dayCount} {summary.dayCount === 1 ? 'day' : 'days'} · {summary.mealCount} meals
+                {summary.dayCount} {summary.dayCount === 1 ? 'day' : 'days'} · {summary.mealCount}{' '}
+                {summary.mealCount === 1 ? 'meal' : 'meals'}
               </div>
             </div>
           </div>

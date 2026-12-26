@@ -53,18 +53,6 @@ export const updateHostelFeeSchema = z.object({
   remarks: z.string().max(500).optional().nullable(),
 });
 
-export const addMessPaidSpanSchema = z
-  .object({
-    startDate: dateValidator,
-    endDate: dateValidator,
-    resumeDate: dateValidator.optional().nullable(),
-    note: z.string().max(200).optional(),
-  })
-  .refine((data) => data.startDate <= data.endDate, {
-    message: 'Start date must be on or before end date',
-    path: ['endDate'],
-  });
-
 // Mess Billing Period Schemas
 export const messPeriodSchema = z.object({
   billingPeriod: billingPeriodValidator,

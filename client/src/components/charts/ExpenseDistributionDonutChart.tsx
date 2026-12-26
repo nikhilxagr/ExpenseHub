@@ -22,7 +22,7 @@ export const ExpenseDistributionDonutChart: React.FC<ExpenseDistributionDonutCha
   height = 240,
 }) => {
   const data = [
-    { name: 'Hostel Accommodation', value: hostelFee, color: '#6366f1' }, // Indigo
+    { name: 'Hostel Accommodation', value: hostelFee, color: '#64748b' }, // Slate
     { name: 'Hostel Mess Dining', value: messExpense, color: '#10b981' }, // Emerald
     { name: 'Outside Living Spend', value: outsideExpense, color: '#f59e0b' }, // Amber
   ].filter((item) => item.value > 0);
@@ -61,7 +61,7 @@ export const ExpenseDistributionDonutChart: React.FC<ExpenseDistributionDonutCha
               dataKey="value"
             >
               {data.map((entry, index) => (
-                <Cell key={`cell-${index}`} fill={entry.color} stroke="#ffffff" strokeWidth={2} />
+                <Cell key={`cell-${index}`} fill={entry.color} stroke="none" />
               ))}
             </Pie>
             <Tooltip content={<CustomTooltip />} />

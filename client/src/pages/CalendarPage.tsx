@@ -757,25 +757,25 @@ export const CalendarPage: React.FC = () => {
       )}
 
       <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-        <div className="rounded-xl border border-neutral-200 bg-white p-3.5 sm:p-4">
-          <div className="text-[11px] sm:text-xs font-medium text-neutral-500">Month mess total</div>
-          <div className="mt-1 text-lg sm:text-2xl font-semibold text-neutral-900 tabular-nums font-mono">
+        <div className="rounded-2xl border border-neutral-200 bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+          <div className="text-xs font-medium text-neutral-500">Month mess total</div>
+          <div className="mt-1.5 text-lg sm:text-2xl font-semibold text-neutral-900 tabular-nums font-mono">
             {formatPaise(monthTotalPaise, monthTotalPaise % 100 !== 0)}
           </div>
           <div className="mt-1 text-[11px] text-neutral-500 tabular-nums">
-            {monthBreakfastTotal.count + monthDinnerTotal.count} entries
+            {monthBreakfastTotal.count + monthDinnerTotal.count} meal entries
           </div>
         </div>
 
         {/* Divided Breakfast Total Card */}
-        <div className="rounded-xl border border-neutral-200 bg-white p-3.5 sm:p-4">
+        <div className="rounded-2xl border border-neutral-200 bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] sm:text-xs font-medium text-neutral-500 truncate">Breakfast total</span>
-            <span className="w-6 h-6 sm:w-7 sm:h-7 rounded-lg bg-amber-50 text-amber-800 border border-amber-200 flex items-center justify-center shrink-0">
+            <span className="text-xs font-medium text-neutral-500 truncate">Breakfast total</span>
+            <span className="w-7 h-7 rounded-lg bg-amber-50 text-amber-800 border border-amber-200 flex items-center justify-center shrink-0">
               <Coffee className="w-3.5 h-3.5" strokeWidth={1.5} />
             </span>
           </div>
-          <div className="mt-1 text-lg sm:text-2xl font-semibold text-neutral-900 tabular-nums font-mono">
+          <div className="mt-1.5 text-lg sm:text-2xl font-semibold text-neutral-900 tabular-nums font-mono">
             {formatPaise(monthBreakfastTotal.paise, monthBreakfastTotal.paise % 100 !== 0)}
           </div>
           <div className="mt-1 text-[11px] text-neutral-500 tabular-nums">
@@ -784,14 +784,14 @@ export const CalendarPage: React.FC = () => {
         </div>
 
         {/* Divided Dinner Total Card */}
-        <div className="rounded-xl border border-neutral-200 bg-white p-3.5 sm:p-4">
+        <div className="rounded-2xl border border-neutral-200 bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] sm:text-xs font-medium text-neutral-500 truncate">Dinner total</span>
-            <span className="w-6 h-6 sm:w-7 sm:h-7 rounded-lg bg-neutral-100 text-neutral-800 border border-neutral-200 flex items-center justify-center shrink-0">
+            <span className="text-xs font-medium text-neutral-500 truncate">Dinner total</span>
+            <span className="w-7 h-7 rounded-lg bg-neutral-100 text-neutral-800 border border-neutral-200 flex items-center justify-center shrink-0">
               <Moon className="w-3.5 h-3.5" strokeWidth={1.5} />
             </span>
           </div>
-          <div className="mt-1 text-lg sm:text-2xl font-semibold text-neutral-900 tabular-nums font-mono">
+          <div className="mt-1.5 text-lg sm:text-2xl font-semibold text-neutral-900 tabular-nums font-mono">
             {formatPaise(monthDinnerTotal.paise, monthDinnerTotal.paise % 100 !== 0)}
           </div>
           <div className="mt-1 text-[11px] text-neutral-500 tabular-nums">
@@ -799,8 +799,8 @@ export const CalendarPage: React.FC = () => {
           </div>
         </div>
 
-        <div className="rounded-xl border border-neutral-200 bg-white p-3.5 sm:p-4">
-          <div className="flex items-center justify-between text-[11px] sm:text-xs font-medium text-neutral-500">
+        <div className="rounded-2xl border border-neutral-300 bg-neutral-50 p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
+          <div className="flex items-center justify-between text-xs font-medium text-neutral-500">
             <span>Selected day</span>
             <span className="hidden sm:inline">
               {!isAdmin
@@ -810,7 +810,7 @@ export const CalendarPage: React.FC = () => {
                 : 'Admin'}
             </span>
           </div>
-          <div className="mt-1 flex items-center justify-between gap-1 text-base sm:text-lg font-semibold text-neutral-900 tabular-nums font-mono">
+          <div className="mt-1.5 flex items-center justify-between gap-1 text-base sm:text-xl font-semibold text-neutral-900 tabular-nums font-mono">
             <span className="truncate">{selectedDate.slice(5)}</span>
             <span>{formatPaise(selectedDayCombinedPaise, selectedDayCombinedPaise % 100 !== 0)}</span>
           </div>
@@ -835,22 +835,30 @@ export const CalendarPage: React.FC = () => {
         {/* Left: Compact Date Selection + Previous Days Spent (Read-Only) */}
         <div className="lg:col-span-5 space-y-4">
           {/* Date Selection Card (Previous & Up to Today Only, Bespoke Selector) */}
-          <div className="rounded-xl border border-neutral-200 bg-white p-4 space-y-3">
-            <div className="flex items-center justify-between">
-              <h2 className="text-sm font-semibold text-neutral-900 flex items-center gap-2">
+          <div className="rounded-2xl border border-neutral-200 bg-white p-4 space-y-3 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
                 <CalendarDays className="w-4 h-4 text-neutral-600" strokeWidth={1.5} />
-                Select Date (Till Today)
-              </h2>
-              <button
-                type="button"
-                onClick={() => {
-                  if (currentMonth !== month) setMonth(currentMonth);
-                  setSelectedDate(today);
-                }}
-                className="px-2.5 py-1 rounded-md border border-neutral-200 bg-neutral-50 text-xs font-medium text-neutral-800 hover:bg-neutral-100 transition-colors"
-              >
-                Today
-              </button>
+                <h2 className="text-sm font-semibold text-neutral-900">Select Date</h2>
+              </div>
+              <div className="flex items-center gap-2">
+                {paidSpans.length > 0 && (
+                  <span className="inline-flex items-center gap-1 text-[11px] text-emerald-700 font-medium">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                    Paid
+                  </span>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (currentMonth !== month) setMonth(currentMonth);
+                    setSelectedDate(today);
+                  }}
+                  className="px-2.5 py-1 rounded-lg border border-neutral-200 bg-neutral-50 text-xs font-medium text-neutral-800 hover:bg-neutral-100 transition-colors"
+                >
+                  Today
+                </button>
+              </div>
             </div>
 
             <div className="flex items-center gap-2">
@@ -912,7 +920,7 @@ export const CalendarPage: React.FC = () => {
                       key={day.date}
                       type="button"
                       onClick={() => setSelectedDate(day.date)}
-                      className={`flex flex-col items-start rounded-lg border p-2 text-left transition-colors ${
+                      className={`flex flex-col items-start rounded-xl border p-2 text-left transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.98] ${
                         isSelected
                           ? 'border-neutral-900 bg-neutral-900 text-white'
                           : dayPaid
@@ -923,16 +931,22 @@ export const CalendarPage: React.FC = () => {
                       <div className="flex w-full items-center justify-between gap-1">
                         <span className="text-xs font-semibold tabular-nums">{day.date.slice(8, 10)}</span>
                         <div className="flex items-center gap-1">
-                          {dayPaid && (
+                          {dayPaid && !isToday && (
                             <span
                               className={`rounded px-1 text-[9px] font-medium ${
                                 isSelected
                                   ? 'bg-emerald-500/20 text-white'
-                                  : 'border border-emerald-200 bg-emerald-50 text-emerald-800'
+                                  : 'bg-emerald-50 border border-emerald-200 text-emerald-800'
                               }`}
                             >
                               Paid
                             </span>
+                          )}
+                          {dayPaid && isToday && (
+                            <span
+                              title="Paid & Today"
+                              className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0"
+                            />
                           )}
                           {isToday && (
                             <span
@@ -967,7 +981,7 @@ export const CalendarPage: React.FC = () => {
           </div>
 
           {/* Previous Days Spent (Read-Only View) */}
-          <div className="rounded-xl border border-neutral-200 bg-white p-4 space-y-3">
+          <div className="rounded-2xl border border-neutral-200 bg-white p-4 space-y-3 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
             <div className="flex items-center justify-between">
               <div>
                 <h2 className="text-sm font-semibold text-neutral-900">Previous Days Spent</h2>
@@ -1054,7 +1068,7 @@ export const CalendarPage: React.FC = () => {
 
           {/* Admin Morning (Breakfast) & Dinner Manual Entry Panel */}
           {isAdmin && (
-            <div className="rounded-xl border border-neutral-200 bg-white p-5 space-y-4">
+            <div className="rounded-2xl border border-neutral-200 bg-white p-5 space-y-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-neutral-100 pb-3">
                 <div>
                   <h2 className="text-sm font-semibold text-neutral-900">

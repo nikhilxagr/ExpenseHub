@@ -315,7 +315,7 @@ export const PublicDashboardPage: React.FC = () => {
   );
 
   return (
-    <div className="relative space-y-8">
+    <div className="relative space-y-8 animate-soft-reveal">
       {/* Smooth non-blocking refresh progress bar */}
       {loading && (
         <div
@@ -336,24 +336,24 @@ export const PublicDashboardPage: React.FC = () => {
             {isPeriodPublished ? (
               <StatusBadge status="Published Statement" variant="published" />
             ) : (
-              <span className="inline-flex items-center rounded-md border border-neutral-200 bg-neutral-100 px-2.5 py-0.5 text-xs font-medium text-neutral-700">
+              <span className="inline-flex items-center rounded-full border border-neutral-200 bg-neutral-100 px-2.5 py-0.5 text-[11px] font-medium text-neutral-700">
                 Public View
               </span>
             )}
           </div>
-          <p className="text-xs text-neutral-600 mt-1">
+          <p className="text-xs sm:text-sm text-neutral-500 mt-1">
             {isAdmin
-              ? 'Full overview of monthly expenses · Ahilya Sadan, Dayal Residency, Lucknow · INR (₹)'
-              : 'Read-only current month overview of hostel mess and outside spending · INR (₹)'}
+              ? 'Complete monthly ledger for Ahilya Sadan, Dayal Residency, Lucknow · INR (₹)'
+              : 'Live monthly totals for hostel mess dining and outside spending · INR (₹)'}
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2">
           {isAdmin ? (
             <MonthSelector showPublicationBadge={false} />
           ) : (
-            <span className="px-3 py-1.5 rounded-lg bg-white border border-neutral-200 text-xs font-medium text-neutral-700 tabular-nums">
-              Current month · {currentMonth}
+            <span className="px-3 py-1.5 rounded-xl bg-white border border-neutral-200 text-xs font-medium text-neutral-700 tabular-nums">
+              Month · {currentMonth}
             </span>
           )}
           <Link to="/calendar">
@@ -399,31 +399,31 @@ export const PublicDashboardPage: React.FC = () => {
       </div>
 
       {/* Today's Meals Card (Current Date) */}
-      <section aria-label="Today's Meals" className="rounded-2xl bg-white border border-neutral-200 p-5 space-y-4">
+      <section aria-label="Today's Meals" className="rounded-2xl bg-white border border-neutral-200 p-5 space-y-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <div className="flex items-center gap-2">
               <h2 className="text-sm font-semibold text-neutral-900">Today&apos;s Meals</h2>
-              <span className="px-2 py-0.5 rounded bg-neutral-100 border border-neutral-200 text-[11px] font-mono text-neutral-700 tabular-nums">
+              <span className="px-2 py-0.5 rounded-md bg-neutral-100 border border-neutral-200 text-[11px] font-mono text-neutral-700 tabular-nums">
                 {today}
               </span>
             </div>
             <p className="text-xs text-neutral-500 mt-0.5">
               {todayMeals && todayMeals.mealCount > 0
-                ? `${todayMeals.mealCount} meal ${todayMeals.mealCount === 1 ? 'entry' : 'entries'} logged today`
+                ? `${todayMeals.mealCount} ${todayMeals.mealCount === 1 ? 'meal' : 'meals'} logged for today`
                 : 'No meals logged for today yet'}
             </p>
           </div>
 
           <div className="flex items-center gap-3">
-            <span className="text-sm font-semibold font-mono tabular-nums text-neutral-900">
+            <span className="text-base font-semibold font-mono tabular-nums text-neutral-900">
               {formatINR(todayMealsTotal, todayMealsTotal % 1 !== 0)}
             </span>
             <Link
               to="/calendar"
-              className="text-xs font-medium text-neutral-700 hover:text-neutral-900 hover:underline"
+              className="rounded-lg border border-neutral-200 bg-neutral-50 px-2.5 py-1 text-xs font-medium text-neutral-700 hover:bg-neutral-100 hover:text-neutral-900 transition-colors"
             >
-              Meal Calendar &rarr;
+              Open Calendar
             </Link>
           </div>
         </div>
@@ -437,7 +437,7 @@ export const PublicDashboardPage: React.FC = () => {
               <div>
                 <div className="text-xs font-medium text-neutral-900">Breakfast (Morning)</div>
                 <div className="text-[11px] text-neutral-500">
-                  {todayMeals?.breakfastCount ? `${todayMeals.breakfastCount} entry` : 'Not logged'}
+                  {todayMeals?.breakfastCount ? `${todayMeals.breakfastCount} entry logged` : 'Not logged yet'}
                 </div>
               </div>
             </div>
@@ -454,7 +454,7 @@ export const PublicDashboardPage: React.FC = () => {
               <div>
                 <div className="text-xs font-medium text-neutral-900">Dinner</div>
                 <div className="text-[11px] text-neutral-500">
-                  {todayMeals?.dinnerCount ? `${todayMeals.dinnerCount} entry` : 'Not logged'}
+                  {todayMeals?.dinnerCount ? `${todayMeals.dinnerCount} entry logged` : 'Not logged yet'}
                 </div>
               </div>
             </div>
@@ -468,20 +468,27 @@ export const PublicDashboardPage: React.FC = () => {
       {/* Monthly Summary KPI Cards */}
       <section aria-label="Monthly Expense Summary" className="space-y-3">
         <div className="flex items-center justify-between">
-          <h2 className="text-xs font-medium text-neutral-500">
-            Monthly Expense Summary · {effectivePeriod}
-          </h2>
-          <span className="text-xs text-neutral-500 font-mono tabular-nums">
-            {isAdmin ? '6 Metrics' : '4 Public Metrics'}
+          <div>
+            <h2 className="text-sm font-semibold text-neutral-900">
+              Monthly Summary · {effectivePeriod}
+            </h2>
+            <p className="text-xs text-neutral-500">
+              {isAdmin
+                ? 'Combined totals across room fee, hostel mess dining, and outside spending'
+                : 'Mess dining total + outside spending across the current month'}
+            </p>
+          </div>
+          <span className="text-[11px] text-neutral-500 font-mono tabular-nums">
+            {isAdmin ? '6 metrics' : '4 public metrics'}
           </span>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {isAdmin && (
             <StatCard
-              title="1. Hostel Room Fee"
+              title="Hostel Room Fee"
               amount={hostelFee}
-              subtitle="₹2,600 Default Baseline"
+              subtitle="₹2,600 monthly accommodation baseline"
               icon={<Home className="w-4 h-4" strokeWidth={1.5} />}
               iconBgColor="bg-neutral-100 text-neutral-800 border border-neutral-200"
               statusBadge={{
@@ -492,11 +499,11 @@ export const PublicDashboardPage: React.FC = () => {
           )}
 
           <StatCard
-            title={isAdmin ? '2. Mess Dining Expenses' : '1. Mess Dining Expenses'}
+            title="Mess Dining"
             amount={messExpense}
             subtitle={
               publicData?.paymentLedger?.messMode === 'fixed'
-                ? 'Fixed Monthly Plan'
+                ? 'Fixed monthly plan'
                 : `Breakfast ${formatINR(breakfastTotal)} (${breakfastCount}) · Dinner ${formatINR(dinnerTotal)} (${dinnerCount})`
             }
             icon={<UtensilsCrossed className="w-4 h-4" strokeWidth={1.5} />}
@@ -508,7 +515,7 @@ export const PublicDashboardPage: React.FC = () => {
           />
 
           <StatCard
-            title={isAdmin ? '3. Outside Spending' : '2. Outside Spending'}
+            title="Outside Spending"
             amount={outsideExpense}
             subtitle="Snacks, street food & deliveries"
             icon={<Receipt className="w-4 h-4" strokeWidth={1.5} />}
@@ -516,15 +523,15 @@ export const PublicDashboardPage: React.FC = () => {
           />
 
           <StatCard
-            title={isAdmin ? '4. Total Recognized Spend' : '3. Mess + Outside Total'}
+            title={isAdmin ? 'Total Monthly Spend' : 'Mess + Outside Total'}
             amount={isAdmin ? totalExpense : messExpense + outsideExpense}
-            subtitle={isAdmin ? 'Hostel + Mess + Outside' : 'Mess Dining + Outside Living'}
+            subtitle={isAdmin ? 'Hostel + Mess + Outside' : 'Mess dining + outside combined'}
             icon={<Wallet className="w-4 h-4" strokeWidth={1.5} />}
             highlight
           />
 
           <StatCard
-            title={isAdmin ? '5. Average Daily Spend' : '4. Average Daily Spend'}
+            title="Average Daily Spend"
             amount={averageDaily}
             subtitle={averageDailySubtitle}
             icon={<Calendar className="w-4 h-4" strokeWidth={1.5} />}
@@ -532,7 +539,7 @@ export const PublicDashboardPage: React.FC = () => {
 
           {isAdmin && (
             <StatCard
-              title="6. Highest Spending Day"
+              title="Highest Spending Day"
               amount={highestDayAmount}
               subtitle={highestDaySubtitle}
               icon={<Calendar className="w-4 h-4" strokeWidth={1.5} />}
@@ -553,24 +560,24 @@ export const PublicDashboardPage: React.FC = () => {
       />
 
       {/* Week-Wise Expense Summary (Select week or view all; public users see ONLY week-wise, never day-wise) */}
-      <section id="week-wise" aria-label="Week-Wise Expense Summary" className="scroll-mt-20 rounded-2xl bg-white border border-neutral-200 overflow-hidden">
+      <section id="week-wise" aria-label="Week-Wise Expense Summary" className="scroll-mt-20 rounded-2xl bg-white border border-neutral-200 overflow-hidden shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
         <div className="px-4 sm:px-6 py-4 border-b border-neutral-200 flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-base font-semibold text-neutral-900">
               Week-Wise Expenses · {effectivePeriod}
             </h2>
             <p className="text-xs text-neutral-500 mt-0.5">
-              Select a week to view mess dining and outside spending
+              Compare mess dining vs outside spending week by week
             </p>
           </div>
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2">
             <select
               aria-label="Select week"
               value={selectedWeek}
               onChange={(e) =>
                 setSelectedWeek(e.target.value === 'all' ? 'all' : Number(e.target.value))
               }
-              className="rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-1.5 text-xs font-medium text-neutral-900 focus:outline-none focus:border-neutral-400"
+              className="rounded-xl border border-neutral-200 bg-neutral-50 px-3 py-1.5 text-xs font-medium text-neutral-900 focus:outline-none focus:border-neutral-400 transition-colors"
             >
               {weeklyRows.map((w) => (
                 <option key={w.weekNumber} value={w.weekNumber}>
@@ -728,7 +735,7 @@ export const PublicDashboardPage: React.FC = () => {
       {/* Charts Grid (Lazy loaded below the fold) */}
       <div className={`grid grid-cols-1 ${isAdmin ? 'lg:grid-cols-3' : 'lg:grid-cols-1'} gap-6 transition-opacity duration-200 ${loading ? 'opacity-80' : 'opacity-100'}`}>
         {isAdmin && (
-          <div className="lg:col-span-2 p-6 rounded-2xl bg-white border border-neutral-200 space-y-4">
+          <div className="lg:col-span-2 p-6 rounded-2xl bg-white border border-neutral-200 space-y-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
             <div className="flex items-center justify-between">
               <div>
                 <h2 className="text-base font-semibold text-neutral-900">
@@ -749,7 +756,7 @@ export const PublicDashboardPage: React.FC = () => {
           </div>
         )}
 
-        <div className="p-6 rounded-2xl bg-white border border-neutral-200 space-y-4">
+        <div className="p-6 rounded-2xl bg-white border border-neutral-200 space-y-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
           <div>
             <h2 className="text-base font-semibold text-neutral-900">
               Cost Center Distribution
@@ -771,7 +778,7 @@ export const PublicDashboardPage: React.FC = () => {
 
       {/* Outside Spending Category Breakdown & Conditional MoM Comparison (only after month completes) */}
       <div id="outside" className={`scroll-mt-20 grid grid-cols-1 ${showMomComparison ? 'lg:grid-cols-2' : 'lg:grid-cols-1'} gap-6 transition-opacity duration-200 ${loading ? 'opacity-80' : 'opacity-100'}`}>
-        <div className="p-6 rounded-2xl bg-white border border-neutral-200 space-y-4">
+        <div className="p-6 rounded-2xl bg-white border border-neutral-200 space-y-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
           <div className="flex items-center justify-between">
             <div>
               <h2 className="text-base font-semibold text-neutral-900">
