@@ -25,6 +25,7 @@ function sanitizePublicAnalytics(
         hostelStatus: analytics.paymentLedger.hostel.status,
         messMode: analytics.paymentLedger.mess.mode,
       },
+      messSettlement: analytics.messSettlement,
       charts: analytics.charts,
       insights: analytics.insights,
       mealBreakdown: analytics.mealBreakdown,
@@ -117,6 +118,7 @@ function sanitizePublicAnalytics(
     paymentLedger: {
       messMode: analytics.paymentLedger.mess.mode,
     },
+    messSettlement: analytics.messSettlement,
     charts: {
       dailyTrend: publicDailyTrend,
       weeklySummary: publicWeeklySummary,

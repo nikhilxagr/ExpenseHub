@@ -7,6 +7,8 @@ import {
   createMealRecord,
   updateMealRecord,
   deleteMealRecord,
+  addMessPaidSpan,
+  removeMessPaidSpan,
 } from '../../controllers/mess.controller.js';
 import { validateRequest } from '../../middleware/validateRequest.js';
 import { csrfOriginProtection } from '../../middleware/auth.middleware.js';
@@ -15,6 +17,7 @@ import {
   updateMessPeriodSchema,
   createMealRecordSchema,
   updateMealRecordSchema,
+  addMessPaidSpanSchema,
 } from '../../validators/financial.validators.js';
 
 const router = Router();
@@ -35,6 +38,19 @@ router.patch(
   csrfOriginProtection,
   validateRequest({ body: updateMessPeriodSchema }),
   createOrUpdateMessPeriod
+);
+
+router.post(
+  '/periods/:period/paid-spans',
+  csrfOriginProtection,
+  validateRequest({ body: addMessPaidSpanSchema }),
+  addMessPaidSpan
+);
+
+router.delete(
+  '/periods/:period/paid-spans/:spanId',
+  csrfOriginProtection,
+  removeMessPaidSpan
 );
 
 // Meal Record Routes

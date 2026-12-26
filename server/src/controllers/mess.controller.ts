@@ -163,3 +163,49 @@ export const deleteMealRecord = async (
     next(error);
   }
 };
+
+export const addMessPaidSpan = async (
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  try {
+    const billingPeriod = String(req.params.period);
+    const { period, span } = await messService.addMessPaidSpan(
+      billingPeriod,
+      req.body,
+      req.user!
+    );
+    broadcastDomainEvent('mess:updated', { billingPeriod, type: 'paid-span' });
+    res.status(201).json({
+      success: true,
+      data: { period, span },
+      message: `Marked mess expenses from ${span.startDate} to ${span.endDate} as paid.`,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const removeMessPaidSpan = async (
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  try {
+    const billingPeriod = String(req.params.period);
+    const period = await messService.removeMessPaidSpan(
+      billingPeriod,
+      String(req.params.spanId),
+      req.user!
+    );
+    broadcastDomainEvent('mess:updated', { billingPeriod, type: 'paid-span-removed' });
+    res.status(200).json({
+      success: true,
+      data: { period },
+      message: 'Paid mess date range removed.',
+    });
+  } catch (error) {
+    next(error);
+  }
+};

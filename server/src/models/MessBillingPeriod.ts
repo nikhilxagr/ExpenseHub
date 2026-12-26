@@ -2,6 +2,16 @@ import mongoose, { Schema, Document, Model } from 'mongoose';
 import { MessBillingMode, HostelChargeStatus } from '../types/index.js';
 import { isValidBillingPeriod, isValidPaise } from '../utils/money.js';
 
+export interface IMessPaidSpan {
+  spanId: string;
+  startDate: string;
+  endDate: string;
+  resumeDate?: string | null;
+  amountPaise: number;
+  paidAt: Date;
+  note?: string;
+}
+
 export interface IMessBillingPeriod extends Document {
   billingPeriod: string; // "YYYY-MM"
   billingMode: MessBillingMode; // 'fixed' | 'per_meal'
@@ -15,6 +25,7 @@ export interface IMessBillingPeriod extends Document {
     snacks?: number;
     dinner?: number;
   };
+  paidSpans?: IMessPaidSpan[];
   remarks?: string;
   createdAt: Date;
   updatedAt: Date;
@@ -75,6 +86,20 @@ const MessBillingPeriodSchema = new Schema<IMessBillingPeriod>(
       lunch: { type: Number, validate: (val: unknown) => val === undefined || isValidPaise(val) },
       snacks: { type: Number, validate: (val: unknown) => val === undefined || isValidPaise(val) },
       dinner: { type: Number, validate: (val: unknown) => val === undefined || isValidPaise(val) },
+    },
+    paidSpans: {
+      type: [
+        {
+          spanId: { type: String, required: true },
+          startDate: { type: String, required: true },
+          endDate: { type: String, required: true },
+          resumeDate: { type: String, default: null },
+          amountPaise: { type: Number, required: true, validate: isValidPaise },
+          paidAt: { type: Date, default: Date.now },
+          note: { type: String, trim: true, maxlength: 200 },
+        },
+      ],
+      default: [],
     },
     remarks: {
       type: String,

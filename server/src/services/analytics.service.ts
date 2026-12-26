@@ -5,6 +5,7 @@ import { OutsideExpense } from '../models/OutsideExpense.js';
 import { MonthlyBudget } from '../models/MonthlyBudget.js';
 import { PublishedReport } from '../models/PublishedReport.js';
 import { OutsideExpenseCategory } from '../types/index.js';
+import { getNextLogicalDate } from '../utils/date.js';
 import { invalidateLedgerPeriodCaches, serverCache } from '../utils/memoryCache.js';
 
 const ANALYTICS_CACHE_TTL_MS = 5 * 60 * 1000;
@@ -108,6 +109,22 @@ export interface DashboardAnalytics {
       paidPaise: number;
       outstandingPaise: number;
     };
+  };
+
+  messSettlement: {
+    totalPaise: number;
+    paidPaise: number;
+    remainingPaise: number;
+    activeFromDate: string;
+    paidSpans: Array<{
+      spanId: string;
+      startDate: string;
+      endDate: string;
+      resumeDate: string | null;
+      amountPaise: number;
+      paidAt: Date | string;
+      note?: string;
+    }>;
   };
 
   // Analytics & Visualizations
@@ -255,19 +272,46 @@ const computePeriodAnalytics = async (
   let messOutstandingPaise = 0;
   let messStatus: string | undefined = undefined;
 
+  const paidSpans = (messPeriod?.paidSpans ?? []).map((s) => ({
+    spanId: s.spanId,
+    startDate: s.startDate,
+    endDate: s.endDate,
+    resumeDate: s.resumeDate ?? null,
+    amountPaise: s.amountPaise,
+    paidAt: s.paidAt,
+    note: s.note,
+  }));
+
+  let messSpanPaidPaise = 0;
+  let messSpanRemainingPaise = 0;
+  let activeFromDate = `${billingPeriod}-01`;
+
   if (messMode === 'fixed') {
     messRecognizedExpensePaise = messPeriod?.fixedFeePaise || 0;
     messStatus = messPeriod?.fixedPaymentStatus || 'pending';
     messPaidPaise = messStatus === 'paid' ? messRecognizedExpensePaise : 0;
     messOutstandingPaise =
       messStatus === 'paid' || messStatus === 'waived' ? 0 : messRecognizedExpensePaise;
+    messSpanPaidPaise = messPaidPaise;
+    messSpanRemainingPaise = messOutstandingPaise;
   } else {
-    // Mode is per_meal: sum of attended chargeable meals
+    // Mode is per_meal: sum of attended chargeable meals across full month
     const chargeableMeals = mealRecords.filter((m) => m.isChargeable && m.attended);
     messRecognizedExpensePaise = chargeableMeals.reduce((sum, m) => sum + (m.costPaise || 0), 0);
     messPaidPaise = messRecognizedExpensePaise; // Dynamic meal bills are recognized upon consumption
     messOutstandingPaise = 0;
     messStatus = 'settled';
+
+    messSpanPaidPaise = chargeableMeals
+      .filter((m) => paidSpans.some((s) => m.date >= s.startDate && m.date <= s.endDate))
+      .reduce((sum, m) => sum + (m.costPaise || 0), 0);
+    messSpanRemainingPaise = Math.max(0, messRecognizedExpensePaise - messSpanPaidPaise);
+
+    if (paidSpans.length > 0) {
+      const sortedSpans = [...paidSpans].sort((a, b) => a.endDate.localeCompare(b.endDate));
+      const latestSpan = sortedSpans[sortedSpans.length - 1];
+      activeFromDate = latestSpan.resumeDate || getNextLogicalDate(latestSpan.endDate);
+    }
   }
 
   // 3. Outside Spending
@@ -720,6 +764,13 @@ const computePeriodAnalytics = async (
         paidPaise: outsidePaidPaise,
         outstandingPaise: outsideOutstandingPaise,
       },
+    },
+    messSettlement: {
+      totalPaise: messRecognizedExpensePaise,
+      paidPaise: messSpanPaidPaise,
+      remainingPaise: messSpanRemainingPaise,
+      activeFromDate,
+      paidSpans,
     },
     charts: {
       dailyTrend,

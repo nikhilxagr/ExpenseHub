@@ -45,6 +45,21 @@ export interface PublicOverviewPayload {
     hostelStatus?: 'paid' | 'pending' | 'waived';
     messMode: 'fixed' | 'per_meal';
   };
+  messSettlement?: {
+    totalPaise: number;
+    paidPaise: number;
+    remainingPaise: number;
+    activeFromDate: string;
+    paidSpans: Array<{
+      spanId: string;
+      startDate: string;
+      endDate: string;
+      resumeDate: string | null;
+      amountPaise: number;
+      paidAt: string;
+      note?: string;
+    }>;
+  };
   charts?: {
     dailyTrend: Array<{
       date: string;

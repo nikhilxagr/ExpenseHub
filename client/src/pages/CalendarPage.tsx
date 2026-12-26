@@ -201,14 +201,17 @@ export const CalendarPage: React.FC = () => {
     enabled: isAdmin,
   });
 
-  const cachedOverview = getInitialPublicOverview(month, false);
+  const cachedOverview = getInitialPublicOverview(month, isAdmin);
   const publicOverviewQuery = useQuery({
-    queryKey: queryKeys.publicOverview(month, false),
-    queryFn: () => fetchPublicOverview(month, false),
-    enabled: !isAdmin,
+    queryKey: queryKeys.publicOverview(month, isAdmin),
+    queryFn: () => fetchPublicOverview(month, isAdmin),
     initialData: cachedOverview?.data,
     initialDataUpdatedAt: cachedOverview?.updatedAt,
   });
+
+  const messSettlement = publicOverviewQuery.data?.messSettlement;
+  const isFixedMode = publicOverviewQuery.data?.paymentLedger?.messMode === 'fixed';
+  const paidSpans = messSettlement?.paidSpans ?? [];
 
   const fallbackDays = useMemo(() => buildFallbackMonthDays(month, today), [month, today]);
   const days = calendarQuery.data?.days ?? fallbackDays;
@@ -822,6 +825,10 @@ export const CalendarPage: React.FC = () => {
         month={month}
         maxDate={monthMaxDate}
         getDaySummary={getDayDividedSummary}
+        isFixedMode={isFixedMode}
+        isAdmin={isAdmin}
+        messSettlement={messSettlement}
+        onChanged={() => void fetchCalendar()}
       />
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
@@ -896,6 +903,9 @@ export const CalendarPage: React.FC = () => {
                 .map((day) => {
                   const isSelected = day.date === selectedDate;
                   const isToday = day.date === today;
+                  const dayPaid = paidSpans.some(
+                    (span) => day.date >= span.startDate && day.date <= span.endDate
+                  );
                   const daySum = getDayDividedSummary(day.date);
                   return (
                     <button
@@ -905,24 +915,43 @@ export const CalendarPage: React.FC = () => {
                       className={`flex flex-col items-start rounded-lg border p-2 text-left transition-colors ${
                         isSelected
                           ? 'border-neutral-900 bg-neutral-900 text-white'
+                          : dayPaid
+                          ? 'border-emerald-200 bg-emerald-50/70 text-neutral-900 hover:bg-emerald-50'
                           : 'border-neutral-200 bg-neutral-50 text-neutral-900 hover:bg-neutral-100'
                       }`}
                     >
                       <div className="flex w-full items-center justify-between gap-1">
                         <span className="text-xs font-semibold tabular-nums">{day.date.slice(8, 10)}</span>
-                        {isToday && (
-                          <span
-                            className={`rounded px-1 text-[9px] font-medium ${
-                              isSelected ? 'bg-white/20 text-white' : 'bg-neutral-200 text-neutral-800'
-                            }`}
-                          >
-                            Today
-                          </span>
-                        )}
+                        <div className="flex items-center gap-1">
+                          {dayPaid && (
+                            <span
+                              className={`rounded px-1 text-[9px] font-medium ${
+                                isSelected
+                                  ? 'bg-emerald-500/20 text-white'
+                                  : 'border border-emerald-200 bg-emerald-50 text-emerald-800'
+                              }`}
+                            >
+                              Paid
+                            </span>
+                          )}
+                          {isToday && (
+                            <span
+                              className={`rounded px-1 text-[9px] font-medium ${
+                                isSelected ? 'bg-white/20 text-white' : 'bg-neutral-200 text-neutral-800'
+                              }`}
+                            >
+                              Today
+                            </span>
+                          )}
+                        </div>
                       </div>
                       <span
                         className={`mt-0.5 text-[10px] font-mono tabular-nums ${
-                          isSelected ? 'text-neutral-200' : daySum.totalPaise > 0 ? 'text-emerald-700 font-medium' : 'text-neutral-500'
+                          isSelected
+                            ? 'text-neutral-200'
+                            : daySum.totalPaise > 0
+                            ? 'text-emerald-700 font-medium'
+                            : 'text-neutral-500'
                         }`}
                       >
                         {formatPaise(daySum.totalPaise, daySum.totalPaise % 100 !== 0)}

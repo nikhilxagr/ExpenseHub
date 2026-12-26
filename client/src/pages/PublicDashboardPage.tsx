@@ -541,12 +541,15 @@ export const PublicDashboardPage: React.FC = () => {
         </div>
       </section>
 
-      {/* Custom Date Range Mess Expense Viewer (e.g. 20 Dec – 25 Dec) */}
+      {/* Custom Date Range Mess Expense Viewer & Paid Spans (e.g. 01 Dec – 20 Dec Paid, resume 25 Dec) */}
       <MessRangeSummaryCard
         month={effectivePeriod}
         maxDate={rangeMaxDate}
         getDaySummary={getMessDaySummary}
         isFixedMode={publicData?.paymentLedger?.messMode === 'fixed'}
+        isAdmin={isAdmin}
+        messSettlement={publicData?.messSettlement}
+        onChanged={() => void handleGroupedRefresh()}
       />
 
       {/* Week-Wise Expense Summary (Select week or view all; public users see ONLY week-wise, never day-wise) */}

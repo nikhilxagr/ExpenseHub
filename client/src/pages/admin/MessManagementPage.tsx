@@ -26,6 +26,16 @@ import { DailyExpenseQuickLogger } from '../../components/features/DailyExpenseQ
 import { invalidateAllLedgerQueries } from '../../lib/queryClient';
 import { useRealtimeDomainEvents } from '../../lib/socket';
 
+interface IMessPaidSpan {
+  spanId: string;
+  startDate: string;
+  endDate: string;
+  resumeDate: string | null;
+  amountPaise: number;
+  paidAt: string;
+  note?: string;
+}
+
 interface ApiMessPeriod {
   _id: string;
   billingPeriod: string;
@@ -35,6 +45,7 @@ interface ApiMessPeriod {
   totalCalculatedMessExpensePaise?: number;
   ratesPaise?: Record<MealType, number>;
   remarks?: string;
+  paidSpans?: IMessPaidSpan[];
 }
 
 interface ApiMealRecord {
@@ -110,6 +121,25 @@ export const MessManagementPage: React.FC = () => {
     dbPeriod?.remarks || currentConfig?.fixedMessFee?.remarks || 'Monthly fixed dining subscription'
   );
   const [submittingFixed, setSubmittingFixed] = useState(false);
+
+  // Paid Date Spans state
+  const [showSpanForm, setShowSpanForm] = useState(false);
+  const [spanStartDate, setSpanStartDate] = useState(`${activePeriod}-01`);
+  const [spanEndDate, setSpanEndDate] = useState(() => {
+    const todayIso = new Date().toISOString().split('T')[0];
+    return todayIso.startsWith(activePeriod) ? todayIso : `${activePeriod}-20`;
+  });
+  const [spanResumeDate, setSpanResumeDate] = useState('');
+  const [spanNote, setSpanNote] = useState('');
+  const [savingSpan, setSavingSpan] = useState(false);
+  const [removingSpanId, setRemovingSpanId] = useState<string | null>(null);
+
+  useEffect(() => {
+    const todayIso = new Date().toISOString().split('T')[0];
+    setSpanStartDate(`${activePeriod}-01`);
+    setSpanEndDate(todayIso.startsWith(activePeriod) ? todayIso : `${activePeriod}-20`);
+    setSpanResumeDate('');
+  }, [activePeriod]);
 
   const fetchMessData = useCallback(async () => {
     try {
@@ -247,12 +277,72 @@ export const MessManagementPage: React.FC = () => {
     }
   };
 
+  const handleAddPaidSpan = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!spanStartDate || !spanEndDate || spanStartDate > spanEndDate) {
+      setFeedback({ type: 'error', message: 'Select a valid start and end date within the period.' });
+      return;
+    }
+    setSavingSpan(true);
+    setFeedback(null);
+    try {
+      await apiClient.post(`/admin/mess/periods/${activePeriod}/paid-spans`, {
+        startDate: spanStartDate,
+        endDate: spanEndDate,
+        ...(spanResumeDate ? { resumeDate: spanResumeDate } : {}),
+        ...(spanNote.trim() ? { note: spanNote.trim() } : {}),
+      });
+      setFeedback({
+        type: 'success',
+        message: `Marked ${spanStartDate} to ${spanEndDate} as paid.`,
+      });
+      setShowSpanForm(false);
+      setSpanNote('');
+      setSpanResumeDate('');
+      void invalidateAllLedgerQueries();
+      await fetchMessData();
+    } catch (err: any) {
+      setFeedback({ type: 'error', message: err.message || 'Failed to record paid date span.' });
+    } finally {
+      setSavingSpan(false);
+    }
+  };
+
+  const handleRemovePaidSpan = async (spanId: string) => {
+    setRemovingSpanId(spanId);
+    setFeedback(null);
+    try {
+      await apiClient.delete(`/admin/mess/periods/${activePeriod}/paid-spans/${spanId}`);
+      setFeedback({ type: 'success', message: 'Paid span removed and active mess balance updated.' });
+      void invalidateAllLedgerQueries();
+      await fetchMessData();
+    } catch (err: any) {
+      setFeedback({ type: 'error', message: err.message || 'Failed to remove paid span.' });
+    } finally {
+      setRemovingSpanId(null);
+    }
+  };
+
   // Compute displayed expense amount
   const calculatedTotal = dbPeriod?.totalCalculatedMessExpensePaise !== undefined
     ? dbPeriod.totalCalculatedMessExpensePaise / 100
     : isFixedMode
     ? fixedAmount
     : currentSummary.totalMessExpense;
+
+  const paidSpans = dbPeriod?.paidSpans ?? [];
+  const paidSpansTotalPaise = paidSpans.reduce((sum, s) => sum + s.amountPaise, 0);
+  const fullMonthPaise = Math.round(calculatedTotal * 100);
+  const activeRemainingPaise = Math.max(0, fullMonthPaise - paidSpansTotalPaise);
+  const latestResumeDate = paidSpans.reduce<string | null>((latest, s) => {
+    const candidate = s.resumeDate || null;
+    if (!candidate) return latest;
+    return !latest || candidate > latest ? candidate : latest;
+  }, null);
+  const [periodYear, periodMonth] = activePeriod.split('-').map(Number);
+  const periodEndDate = `${activePeriod}-${String(
+    new Date(Date.UTC(periodYear, periodMonth, 0)).getUTCDate()
+  ).padStart(2, '0')}`;
 
   const displayedMeals = dbMeals.length > 0 ? dbMeals : null;
 
@@ -326,6 +416,162 @@ export const MessManagementPage: React.FC = () => {
 
       {/* Dedicated Hostel Meal Daily Logging Engine */}
       <DailyExpenseQuickLogger mode="mess-only" onDataChanged={fetchMessData} />
+
+      {/* Paid Date Spans & Active Balance Card */}
+      <div className="p-4 sm:p-6 rounded-2xl bg-white border border-neutral-200 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-neutral-100">
+          <div>
+            <h2 className="text-sm sm:text-base font-semibold text-neutral-900">
+              Paid Date Spans & Active Balance
+            </h2>
+            <p className="text-xs text-neutral-500">
+              Settle completed dining stretches (e.g. before going home) while keeping full-month totals
+            </p>
+          </div>
+          <Button
+            variant={showSpanForm ? 'outline' : 'primary'}
+            size="sm"
+            onClick={() => setShowSpanForm((prev) => !prev)}
+          >
+            {showSpanForm ? 'Close' : 'Mark Span Paid'}
+          </Button>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className="rounded-xl border border-neutral-200 bg-neutral-50 p-3">
+            <div className="text-[11px] font-medium text-neutral-500">Full month mess</div>
+            <div className="mt-1 text-base font-semibold text-neutral-900 font-mono tabular-nums">
+              {formatINR(fullMonthPaise / 100)}
+            </div>
+            <div className="mt-0.5 text-[11px] text-neutral-500">Whole {activePeriod} total</div>
+          </div>
+          <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3">
+            <div className="text-[11px] font-medium text-emerald-800">Paid spans</div>
+            <div className="mt-1 text-base font-semibold text-emerald-900 font-mono tabular-nums">
+              {formatINR(paidSpansTotalPaise / 100)}
+            </div>
+            <div className="mt-0.5 text-[11px] text-emerald-700 tabular-nums">
+              {paidSpans.length} {paidSpans.length === 1 ? 'settled span' : 'settled spans'}
+            </div>
+          </div>
+          <div className="rounded-xl border border-neutral-200 bg-white p-3">
+            <div className="text-[11px] font-medium text-neutral-500">Active unpaid</div>
+            <div className="mt-1 text-base font-semibold text-neutral-900 font-mono tabular-nums">
+              {formatINR(activeRemainingPaise / 100)}
+            </div>
+            <div className="mt-0.5 text-[11px] text-neutral-500 tabular-nums">
+              {latestResumeDate ? `Active from ${latestResumeDate}` : 'Ongoing balance'}
+            </div>
+          </div>
+        </div>
+
+        {showSpanForm && (
+          <form
+            onSubmit={handleAddPaidSpan}
+            className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 rounded-xl border border-neutral-200 bg-neutral-50 p-3.5"
+          >
+            <div>
+              <label className="block text-[11px] font-medium text-neutral-700 mb-1">From date</label>
+              <input
+                type="date"
+                required
+                min={`${activePeriod}-01`}
+                max={periodEndDate}
+                value={spanStartDate}
+                onChange={(e) => setSpanStartDate(e.target.value)}
+                className="w-full rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs text-neutral-900 font-mono tabular-nums"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-medium text-neutral-700 mb-1">To date</label>
+              <input
+                type="date"
+                required
+                min={`${activePeriod}-01`}
+                max={periodEndDate}
+                value={spanEndDate}
+                onChange={(e) => setSpanEndDate(e.target.value)}
+                className="w-full rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs text-neutral-900 font-mono tabular-nums"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-medium text-neutral-700 mb-1">
+                Restart meals from (optional)
+              </label>
+              <input
+                type="date"
+                min={`${activePeriod}-01`}
+                max={periodEndDate}
+                value={spanResumeDate}
+                onChange={(e) => setSpanResumeDate(e.target.value)}
+                className="w-full rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs text-neutral-900 font-mono tabular-nums"
+              />
+            </div>
+            <div className="flex flex-col justify-between gap-2">
+              <div>
+                <label className="block text-[11px] font-medium text-neutral-700 mb-1">Note (optional)</label>
+                <input
+                  type="text"
+                  maxLength={120}
+                  placeholder="e.g. Paid before going home"
+                  value={spanNote}
+                  onChange={(e) => setSpanNote(e.target.value)}
+                  className="w-full rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs text-neutral-900"
+                />
+              </div>
+              <Button type="submit" size="sm" variant="primary" isLoading={savingSpan}>
+                Save Paid Span
+              </Button>
+            </div>
+          </form>
+        )}
+
+        {paidSpans.length > 0 ? (
+          <div className="divide-y divide-neutral-100 rounded-xl border border-neutral-200">
+            {paidSpans.map((span) => (
+              <div
+                key={span.spanId}
+                className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 text-xs"
+              >
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-800">
+                    <CheckCircle2 className="w-3.5 h-3.5" strokeWidth={1.5} />
+                    Paid
+                  </span>
+                  <span className="font-mono font-medium text-neutral-900 tabular-nums">
+                    {span.startDate} to {span.endDate}
+                  </span>
+                  {span.resumeDate && (
+                    <span className="rounded-md border border-neutral-200 bg-neutral-50 px-2 py-0.5 text-[11px] text-neutral-700 font-mono tabular-nums">
+                      Resume {span.resumeDate}
+                    </span>
+                  )}
+                  {span.note && <span className="text-neutral-500">{span.note}</span>}
+                </div>
+                <div className="flex items-center justify-between sm:justify-end gap-3">
+                  <span className="font-mono font-semibold text-emerald-800 tabular-nums">
+                    {formatINR(span.amountPaise / 100)}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={removingSpanId === span.spanId}
+                    onClick={() => void handleRemovePaidSpan(span.spanId)}
+                    className="inline-flex items-center gap-1 rounded-lg border border-neutral-200 px-2 py-1 text-[11px] text-neutral-600 hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200 transition-colors disabled:opacity-50"
+                    title="Remove paid span"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" strokeWidth={1.5} />
+                    Remove
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p className="text-xs text-neutral-500">
+            No partial-month paid spans recorded for {activePeriod} yet. Mark a stretch as paid when you settle mid-month and restart fresh from your return date.
+          </p>
+        )}
+      </div>
 
       {/* Mode Toggle Switcher Card */}
       <div className="p-4 sm:p-6 rounded-2xl bg-white border border-neutral-200 space-y-4">

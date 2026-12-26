@@ -1,10 +1,11 @@
-import { MessBillingPeriod, IMessBillingPeriod } from '../models/MessBillingPeriod.js';
+import { randomUUID } from 'node:crypto';
+import { MessBillingPeriod, IMessBillingPeriod, IMessPaidSpan } from '../models/MessBillingPeriod.js';
 import { MealRecord, IMealRecord } from '../models/MealRecord.js';
 import { AuditLog } from '../models/AuditLog.js';
 import { IUser } from '../models/User.js';
 import { MealType } from '../types/index.js';
 import { NotFoundError, ConflictError, ValidationError } from '../utils/errors.js';
-import { DEFAULT_MEAL_RATES_PAISE } from '../utils/money.js';
+import { DEFAULT_MEAL_RATES_PAISE, isValidBillingPeriod } from '../utils/money.js';
 import { invalidateLedgerPeriodCaches } from '../utils/memoryCache.js';
 
 export interface MealFilter {
@@ -279,4 +280,119 @@ export const deleteMealRecord = async (id: string, adminUser: IUser): Promise<bo
 
   invalidateLedgerPeriodCaches(billingPeriod);
   return true;
+};
+
+export const addMessPaidSpan = async (
+  billingPeriod: string,
+  input: {
+    startDate: string;
+    endDate: string;
+    resumeDate?: string | null;
+    note?: string;
+  },
+  adminUser: IUser
+): Promise<{ period: IMessBillingPeriod; span: IMessPaidSpan }> => {
+  if (!isValidBillingPeriod(billingPeriod)) {
+    throw new ValidationError(`Invalid billing period '${billingPeriod}'. Expected YYYY-MM.`);
+  }
+
+  const { startDate, endDate, resumeDate, note } = input;
+  if (startDate.slice(0, 7) !== billingPeriod || endDate.slice(0, 7) !== billingPeriod) {
+    throw new ValidationError(`Paid dates must belong to billing period ${billingPeriod}.`);
+  }
+  if (startDate > endDate) {
+    throw new ValidationError('Start date cannot be after end date.');
+  }
+  if (resumeDate && resumeDate < endDate) {
+    throw new ValidationError('Resume date must be on or after the paid range end date.');
+  }
+
+  let period = await MessBillingPeriod.findOne({ billingPeriod });
+  if (!period) {
+    period = new MessBillingPeriod({
+      billingPeriod,
+      billingMode: 'per_meal',
+      status: 'active',
+      ratesPaise: DEFAULT_MEAL_RATES_PAISE,
+      totalCalculatedMessExpensePaise: 0,
+      paidSpans: [],
+    });
+  }
+
+  const existingSpans = period.paidSpans ?? [];
+  const overlaps = existingSpans.some(
+    (s) => startDate <= s.endDate && endDate >= s.startDate
+  );
+  if (overlaps) {
+    throw new ConflictError(
+      'Selected dates overlap with an already-paid mess period. Remove the existing entry first.'
+    );
+  }
+
+  const mealsInSpan = await MealRecord.find({
+    billingPeriod,
+    isChargeable: true,
+    attended: true,
+    date: { $gte: startDate, $lte: endDate },
+  }).lean();
+
+  const amountPaise = mealsInSpan.reduce((sum, m) => sum + (m.costPaise || 0), 0);
+  const newSpan: IMessPaidSpan = {
+    spanId: `mspan_${randomUUID().slice(0, 10)}`,
+    startDate,
+    endDate,
+    resumeDate: resumeDate || null,
+    amountPaise,
+    paidAt: new Date(),
+    note: note?.trim() || undefined,
+  };
+
+  period.paidSpans = [...existingSpans, newSpan].sort((a, b) =>
+    a.startDate.localeCompare(b.startDate)
+  );
+  await period.save();
+  invalidateLedgerPeriodCaches(billingPeriod);
+
+  await AuditLog.create({
+    performedBy: adminUser._id,
+    performerEmail: adminUser.email,
+    action: 'UPDATE',
+    entityType: 'billing_period',
+    entityId: period._id.toString(),
+    changesSummary: `Marked mess range ${startDate} to ${endDate} paid (${amountPaise} paise${resumeDate ? `, resume ${resumeDate}` : ''})`,
+  });
+
+  return { period, span: newSpan };
+};
+
+export const removeMessPaidSpan = async (
+  billingPeriod: string,
+  spanId: string,
+  adminUser: IUser
+): Promise<IMessBillingPeriod> => {
+  const period = await MessBillingPeriod.findOne({ billingPeriod });
+  if (!period) {
+    throw new NotFoundError(`Mess billing period '${billingPeriod}' was not found`);
+  }
+
+  const existing = period.paidSpans ?? [];
+  const target = existing.find((s) => s.spanId === spanId);
+  if (!target) {
+    throw new NotFoundError(`Paid span '${spanId}' was not found`);
+  }
+
+  period.paidSpans = existing.filter((s) => s.spanId !== spanId);
+  await period.save();
+  invalidateLedgerPeriodCaches(billingPeriod);
+
+  await AuditLog.create({
+    performedBy: adminUser._id,
+    performerEmail: adminUser.email,
+    action: 'DELETE',
+    entityType: 'billing_period',
+    entityId: period._id.toString(),
+    changesSummary: `Removed paid mess span ${target.startDate} to ${target.endDate} (${billingPeriod})`,
+  });
+
+  return period;
 };
